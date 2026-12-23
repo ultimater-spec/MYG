@@ -1,0 +1,138 @@
+.myg-perfume-scope {
+  --pf-charcoal: #0f0e0d;
+  --pf-obsidian: #090807;
+  --pf-gold: #c9a96e;
+  --pf-gold-deep: #9c7a40;
+  --pf-champagne: #e8d5b0;
+  --pf-ivory: #f6f0e6;
+  --pf-amber: #c47a1e;
+  --pf-ink: #1a1714;
+  overflow-x: clip;
+}
+
+.pf-serif {
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+}
+
+.pf-vignette {
+  background: radial-gradient(
+    ellipse 62% 56% at 50% 48%,
+    rgba(201, 169, 110, 0.14) 0%,
+    rgba(196, 122, 30, 0.05) 38%,
+    rgba(15, 14, 13, 0) 72%
+  );
+}
+
+/* Scoped CSS-only static fallback bottle when WebGL is unavailable */
+.pf-fallback-bottle {
+  position: relative;
+  width: 152px;
+  height: 256px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  filter: drop-shadow(0 28px 38px rgba(0, 0, 0, 0.52));
+}
+
+.pf-fallback-cap {
+  width: 58px;
+  height: 54px;
+  border-radius: 6px 6px 3px 3px;
+  background: linear-gradient(90deg, #1b1916 0%, #3a342c 32%, #151311 72%, #29241e 100%);
+  border: 1px solid rgba(201, 169, 110, 0.45);
+  box-shadow: inset 0 2px 6px rgba(232, 213, 176, 0.25);
+}
+
+.pf-fallback-neck {
+  width: 40px;
+  height: 18px;
+  background: linear-gradient(90deg, #8b6a32 0%, #f1dfc0 42%, #c9a96e 68%, #775a29 100%);
+  border-left: 1px solid rgba(255, 255, 255, 0.35);
+  border-right: 1px solid rgba(0, 0, 0, 0.35);
+}
+
+.pf-fallback-body {
+  position: relative;
+  width: 148px;
+  height: 178px;
+  border-radius: 18px 18px 20px 20px;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 250, 240, 0.3) 0%,
+    rgba(255, 255, 255, 0.08) 28%,
+    rgba(201, 169, 110, 0.14) 55%,
+    rgba(255, 255, 255, 0.22) 100%
+  );
+  border: 1.5px solid rgba(232, 213, 176, 0.45);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pf-fallback-liquid {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 24px;
+  height: 118px;
+  border-radius: 8px 8px 12px 12px;
+  background: linear-gradient(180deg, #e0a54a 0%, #c47a1e 55%, #7e450c 100%);
+  opacity: 0.9;
+}
+
+.pf-fallback-base {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 24px;
+  background: linear-gradient(90deg, rgba(255, 250, 238, 0.28), rgba(201, 169, 110, 0.16), rgba(255, 250, 238, 0.25));
+  border-top: 1px solid rgba(255, 255, 255, 0.26);
+}
+
+.pf-fallback-label {
+  position: relative;
+  z-index: 2;
+  width: 92px;
+  padding: 14px 8px;
+  background: #f6f0e6;
+  border: 1px solid #c9a96e;
+  text-align: center;
+  color: #1a1714;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+.pf-fallback-label-brand {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  line-height: 1;
+}
+
+.pf-fallback-label-sub {
+  margin-top: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 7px;
+  letter-spacing: 0.2em;
+  color: #8a6c37;
+  text-transform: uppercase;
+}
+
+.pf-note-card {
+  border: 1px solid rgba(201, 169, 110, 0.28);
+  transition: border-color 0.3s ease, background-color 0.3s ease, transform 0.35s ease;
+}
+
+.pf-note-card:hover {
+  border-color: rgba(201, 169, 110, 0.72);
+}
+
+@media (max-width: 767px) {
+  .pf-fallback-bottle {
+    transform: scale(0.84);
+  }
+}
+
