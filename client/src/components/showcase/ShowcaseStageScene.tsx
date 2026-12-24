@@ -119,7 +119,7 @@ function StageDirector({ progressRef, pointerRef }: StageDirectorProps) {
       <group ref={perfumeWrapRef} visible={false}>
         <PerfumeBottle3D
           productName="Signature Reserve"
-          brandName="MYG"
+          brandName="ARABIAN KENZ"
           concentrationLabel="Eau de Parfum"
           liquidColor="#CF8A2A"
           liquidAttenuation="#8C4E0E"

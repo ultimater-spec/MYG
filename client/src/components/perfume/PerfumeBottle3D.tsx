@@ -47,95 +47,276 @@ function createRoundedRectShape(width: number, height: number, radius: number): 
   return shape;
 }
 
-function createLabelTexture(
+interface LabelTextures {
+  map: CanvasTexture;
+  bumpMap: CanvasTexture;
+}
+
+function drawCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, fill: string) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = fill;
+  // Subtle luxury 8-point geometric star crest (two overlapping diamonds)
+  for (const rot of [0, Math.PI / 4]) {
+    ctx.save();
+    ctx.rotate(rot);
+    const s = rot === 0 ? size : size * 0.78;
+    ctx.beginPath();
+    ctx.moveTo(0, -s);
+    ctx.lineTo(s * 0.52, -s * 0.52);
+    ctx.lineTo(s, 0);
+    ctx.lineTo(s * 0.52, s * 0.52);
+    ctx.lineTo(0, s);
+    ctx.lineTo(-s * 0.52, s * 0.52);
+    ctx.lineTo(-s, 0);
+    ctx.lineTo(-s * 0.52, -s * 0.52);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawSpacedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  cx: number,
+  y: number,
+  spacing: number,
+) {
+  const chars = Array.from(text);
+  const widths = chars.map((ch) => ctx.measureText(ch).width);
+  const totalWidth = widths.reduce((sum, cw) => sum + cw, 0) + spacing * Math.max(0, chars.length - 1);
+  let x = cx - totalWidth / 2;
+  ctx.textAlign = 'left';
+  for (let i = 0; i < chars.length; i++) {
+    ctx.fillText(chars[i], x, y);
+    x += widths[i] + spacing;
+  }
+}
+
+function createLabelTextures(
   productName: string,
   brandName: string,
   concentrationLabel: string,
-): CanvasTexture | null {
+): LabelTextures | null {
   try {
-    const w = 512;
-    const h = 580;
+    const w = 1024;
+    const h = 1160;
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d');
 
-    if (ctx) {
-      // Warm matte cotton-ivory label stock
+    const bumpCanvas = document.createElement('canvas');
+    bumpCanvas.width = w;
+    bumpCanvas.height = h;
+    const bCtx = bumpCanvas.getContext('2d');
+
+    if (ctx && bCtx) {
+      // Base cotton-ivory stock (matte warm paper)
       ctx.fillStyle = '#F7F1E5';
       ctx.fillRect(0, 0, w, h);
 
-      // Subtle paper grain warmth
-      for (let i = 0; i < 650; i++) {
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(201,169,110,0.035)' : 'rgba(26,23,20,0.02)';
-        ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      // Subtle vignette along label edges so it reads physically adhered to the flacon
+      const edgeGrad = ctx.createRadialGradient(w / 2, h / 2, w * 0.28, w / 2, h / 2, h * 0.62);
+      edgeGrad.addColorStop(0, 'rgba(255, 252, 244, 0.28)');
+      edgeGrad.addColorStop(1, 'rgba(196, 178, 146, 0.22)');
+      ctx.fillStyle = edgeGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Neutral bump base height
+      bCtx.fillStyle = '#808080';
+      bCtx.fillRect(0, 0, w, h);
+
+      // Fine deterministic cotton fiber grain on both albedo and bump map
+      let seed = 1337;
+      const rand = () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+      for (let i = 0; i < 2400; i++) {
+        const gx = rand() * w;
+        const gy = rand() * h;
+        const gw = 1.5 + rand() * 3.5;
+        const gh = 1 + rand() * 2;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(184,154,104,0.045)' : 'rgba(28,23,18,0.025)';
+        ctx.fillRect(gx, gy, gw, gh);
+        bCtx.fillStyle = i % 2 === 0 ? 'rgba(148,148,148,0.35)' : 'rgba(108,108,108,0.35)';
+        bCtx.fillRect(gx, gy, gw, gh);
       }
 
-      // Double hairline champagne-gold frame
+      // Outer and inner champagne-gold embossed border frame
       ctx.strokeStyle = '#B89452';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(24, 24, w - 48, h - 48);
-      ctx.strokeStyle = 'rgba(184, 148, 82, 0.55)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(36, 36, w - 72, h - 72);
+      ctx.lineWidth = 8;
+      ctx.strokeRect(48, 48, w - 96, h - 96);
+      ctx.strokeStyle = 'rgba(184, 148, 82, 0.65)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(72, 72, w - 144, h - 144);
 
-      // Small top crest diamond
+      bCtx.strokeStyle = '#E8E8E8';
+      bCtx.lineWidth = 9;
+      bCtx.strokeRect(48, 48, w - 96, h - 96);
+      bCtx.strokeStyle = '#D4D4D4';
+      bCtx.lineWidth = 4;
+      bCtx.strokeRect(72, 72, w - 144, h - 144);
+
+      // Subtle corner diamond accents inside border
+      const cornerOff = 104;
+      for (const [cx, cy] of [
+        [cornerOff, cornerOff],
+        [w - cornerOff, cornerOff],
+        [cornerOff, h - cornerOff],
+        [w - cornerOff, h - cornerOff],
+      ]) {
+        ctx.fillStyle = '#B89452';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 10);
+        ctx.lineTo(cx + 10, cy);
+        ctx.lineTo(cx, cy + 10);
+        ctx.lineTo(cx - 10, cy);
+        ctx.closePath();
+        ctx.fill();
+
+        bCtx.fillStyle = '#EAEAEA';
+        bCtx.beginPath();
+        bCtx.moveTo(cx, cy - 10);
+        bCtx.lineTo(cx + 10, cy);
+        bCtx.lineTo(cx, cy + 10);
+        bCtx.lineTo(cx - 10, cy);
+        bCtx.closePath();
+        bCtx.fill();
+      }
+
+      // Top Arabian 8-point geometric crest emblem (embossed gold)
+      drawCrest(ctx, w / 2, 168, 28, '#B89452');
+      drawCrest(ctx, w / 2, 168, 12, '#F7F1E5');
+      drawCrest(bCtx, w / 2, 168, 28, '#F0F0F0');
+
+      // Primary Hero Brand Name: ARABIAN KENZ (physically debossed / letterpress effect)
+      const heroWords = brandName.trim().toUpperCase().split(/\s+/);
+      const drawEngravedLine = (
+        text: string,
+        y: number,
+        font: string,
+        tracking: number,
+        inkColor: string,
+      ) => {
+        ctx.font = font;
+        bCtx.font = font;
+
+        // Subtle warm paper highlight on lower-right edge (physical letterpress impression)
+        ctx.fillStyle = 'rgba(255, 253, 248, 0.85)';
+        drawSpacedText(ctx, text, w / 2 + 2, y + 2.5, tracking);
+
+        // Subtle recessed ink shadow on upper-left edge
+        ctx.fillStyle = 'rgba(110, 86, 46, 0.22)';
+        drawSpacedText(ctx, text, w / 2 - 1.5, y - 1.5, tracking);
+
+        // Primary rich printed/engraved pigment
+        ctx.fillStyle = inkColor;
+        drawSpacedText(ctx, text, w / 2, y, tracking);
+
+        // Debossed groove in bump map (catches directional studio light during rotation)
+        bCtx.fillStyle = '#2B2B2B';
+        drawSpacedText(bCtx, text, w / 2, y, tracking);
+      };
+
+      if (heroWords.length >= 2) {
+        drawEngravedLine(
+          heroWords[0],
+          392,
+          '600 124px "Cormorant Garamond", Georgia, serif',
+          14,
+          '#110E0B',
+        );
+        drawEngravedLine(
+          heroWords.slice(1).join(' '),
+          548,
+          '600 144px "Cormorant Garamond", Georgia, serif',
+          22,
+          '#110E0B',
+        );
+      } else {
+        drawEngravedLine(
+          heroWords[0] || 'ARABIAN KENZ',
+          468,
+          '600 120px "Cormorant Garamond", Georgia, serif',
+          14,
+          '#110E0B',
+        );
+      }
+
+      // Elegant hairline gold rule with central diamond
       ctx.fillStyle = '#B89452';
+      ctx.fillRect(w / 2 - 220, 624, 192, 3.5);
+      ctx.fillRect(w / 2 + 28, 624, 192, 3.5);
       ctx.beginPath();
-      ctx.moveTo(w / 2, 68);
-      ctx.lineTo(w / 2 + 12, 80);
-      ctx.lineTo(w / 2, 92);
-      ctx.lineTo(w / 2 - 12, 80);
+      ctx.moveTo(w / 2, 613);
+      ctx.lineTo(w / 2 + 12, 625.5);
+      ctx.lineTo(w / 2, 638);
+      ctx.lineTo(w / 2 - 12, 625.5);
       ctx.closePath();
       ctx.fill();
 
-      // Primary luxury MYG monogram
-      ctx.fillStyle = '#181512';
-      ctx.font = '600 94px "Cormorant Garamond", Georgia, serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('MYG', w / 2, 212);
+      bCtx.fillStyle = '#DCDCDC';
+      bCtx.fillRect(w / 2 - 220, 624, 192, 4);
+      bCtx.fillRect(w / 2 + 28, 624, 192, 4);
 
-      ctx.fillStyle = '#9C7A40';
-      ctx.font = '500 18px "JetBrains Mono", monospace';
-      ctx.fillText('FRAGRANCES', w / 2, 248);
+      // Subtle fragrance subtitle / edition line
+      ctx.font = '600 34px "JetBrains Mono", monospace';
+      bCtx.font = '600 34px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#7D5E2A';
+      drawSpacedText(ctx, 'FINE PERFUMERY', w / 2, 706, 9);
+      bCtx.fillStyle = '#4A4A4A';
+      drawSpacedText(bCtx, 'FINE PERFUMERY', w / 2, 706, 9);
 
-      // Thin divider line
-      ctx.fillStyle = '#C9A96E';
-      ctx.fillRect(w / 2 - 64, 286, 128, 2);
-
-      // Dynamic product name (cleanly wrapped)
-      ctx.fillStyle = '#1A1714';
-      ctx.font = '600 36px "Cormorant Garamond", Georgia, serif';
+      // Product name (cleanly wrapped)
       const cleanName = productName.replace(/Eau de Parfum|Eau de Toilette|Extrait/gi, '').trim();
       const words = cleanName.split(/\s+/);
       let line1 = '';
       let line2 = '';
       for (const word of words) {
-        if ((line1 + ' ' + word).trim().length <= 15) {
+        if ((line1 + ' ' + word).trim().length <= 18) {
           line1 = (line1 + ' ' + word).trim();
         } else {
           line2 = (line2 + ' ' + word).trim();
         }
       }
-      ctx.fillText(line1.toUpperCase(), w / 2, 356);
+      drawEngravedLine(
+        line1.toUpperCase(),
+        816,
+        '600 62px "Cormorant Garamond", Georgia, serif',
+        8,
+        '#1A1510',
+      );
       if (line2) {
-        ctx.fillText(line2.toUpperCase(), w / 2, 400);
+        drawEngravedLine(
+          line2.toUpperCase(),
+          886,
+          '600 62px "Cormorant Garamond", Georgia, serif',
+          8,
+          '#1A1510',
+        );
       }
 
-      // Brand & concentration
-      ctx.fillStyle = '#6E5B3B';
-      ctx.font = '400 21px "Inter", system-ui, sans-serif';
-      ctx.fillText(brandName.toUpperCase(), w / 2, line2 ? 448 : 416);
-
-      ctx.fillStyle = '#1A1714';
-      ctx.font = '500 17px "JetBrains Mono", monospace';
-      ctx.fillText(concentrationLabel.toUpperCase(), w / 2, 502);
+      // Concentration footer
+      ctx.font = '600 34px "JetBrains Mono", monospace';
+      bCtx.font = '600 34px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#14110E';
+      drawSpacedText(ctx, concentrationLabel.toUpperCase(), w / 2, line2 ? 992 : 956, 8);
+      bCtx.fillStyle = '#404040';
+      drawSpacedText(bCtx, concentrationLabel.toUpperCase(), w / 2, line2 ? 992 : 956, 8);
     }
 
-    const tex = new CanvasTexture(canvas);
-    tex.colorSpace = SRGBColorSpace;
-    tex.anisotropy = 4;
-    return tex;
+    const map = new CanvasTexture(canvas);
+    map.colorSpace = SRGBColorSpace;
+    map.anisotropy = 8;
+
+    const bumpMap = new CanvasTexture(bumpCanvas);
+    bumpMap.anisotropy = 8;
+
+    return { map, bumpMap };
   } catch (err) {
     if (import.meta.env.DEV) {
       console.warn('[MYG Perfume 3D] Label texture fallback:', err);
@@ -149,7 +330,7 @@ function createLabelTexture(
  */
 export function PerfumeBottle3D({
   productName,
-  brandName = 'Maison Solis',
+  brandName = 'ARABIAN KENZ',
   concentrationLabel = 'Eau de Parfum',
   liquidColor = '#CF8A2A',
   liquidAttenuation = '#8C4E0E',
@@ -169,7 +350,7 @@ export function PerfumeBottle3D({
     capBody: ExtrudeGeometry;
     dipTube: TubeGeometry;
   } | null>(null);
-  const [labelTexture, setLabelTexture] = useState<CanvasTexture | null>(null);
+  const [labelTextures, setLabelTextures] = useState<LabelTextures | null>(null);
 
   useEffect(() => {
     // Outer crystal glass flacon (rounded rectangle extruded with beveled edges)
@@ -258,10 +439,28 @@ export function PerfumeBottle3D({
   }, []);
 
   useEffect(() => {
-    const tex = createLabelTexture(productName, brandName, concentrationLabel);
-    setLabelTexture(tex);
+    let active = true;
+    let current = createLabelTextures(productName, brandName, concentrationLabel);
+    setLabelTextures(current);
+
+    // Re-render once web fonts finish loading so Cormorant Garamond renders crisp
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!active) return;
+        const upgraded = createLabelTextures(productName, brandName, concentrationLabel);
+        if (!upgraded) return;
+        const prev = current;
+        current = upgraded;
+        setLabelTextures(upgraded);
+        prev?.map.dispose();
+        prev?.bumpMap.dispose();
+      });
+    }
+
     return () => {
-      tex?.dispose();
+      active = false;
+      current?.map.dispose();
+      current?.bumpMap.dispose();
     };
   }, [productName, brandName, concentrationLabel]);
 
@@ -436,15 +635,17 @@ export function PerfumeBottle3D({
         </mesh>
       </group>
 
-      {/* Front-facing recessed MYG luxury label */}
+      {/* Front-facing physically embossed ARABIAN KENZ luxury label */}
       <mesh position={[0, -0.02, 0.512]} renderOrder={3}>
         <planeGeometry args={[1.04, 1.18]} />
         <meshStandardMaterial
-          key={labelTexture ? 'label-tex' : 'label-solid'}
-          map={labelTexture ?? undefined}
-          color={labelTexture ? '#FFFFFF' : '#F6F0E6'}
-          roughness={0.72}
-          metalness={0.04}
+          key={labelTextures ? `label-tex-${labelTextures.map.uuid}` : 'label-solid'}
+          map={labelTextures?.map ?? undefined}
+          bumpMap={labelTextures?.bumpMap ?? undefined}
+          bumpScale={0.018}
+          color={labelTextures ? '#FFFFFF' : '#F6F0E6'}
+          roughness={0.68}
+          metalness={0.08}
         />
       </mesh>
 
