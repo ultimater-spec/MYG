@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollTrigger, refreshScrollTriggers } from '@/animations/gsap';
 import { useLenisScroll } from '@/hooks/useLenisScroll';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import {
   AboutSection,
@@ -18,9 +17,10 @@ export default function HomePage() {
   const progressBarRef = useRef<HTMLDivElement>(null);
   const pinnedRangeRef = useRef<{ start: number; end: number } | null>(null);
 
-  const isDesktop = useMediaQuery('(min-width: 1024px)');
   const reducedMotion = useReducedMotion();
-  const usePinned = isDesktop && !reducedMotion;
+  // Keep the exact same sticky 3D cinematic showcase on mobile, tablet, and desktop.
+  // Only fall back to sequential static sections when prefers-reduced-motion is enabled.
+  const useStickyStage = !reducedMotion;
 
   const { scrollToSection, scrollToY } = useLenisScroll(true);
 
@@ -31,7 +31,7 @@ export default function HomePage() {
   const handleNavigate = useCallback(
     (id: ShowcaseChapter['id']) => {
       const stageChapter = productShowcaseChapters.find((c) => c.id === id);
-      if (stageChapter && usePinned && pinnedRangeRef.current) {
+      if (stageChapter && useStickyStage && pinnedRangeRef.current) {
         const { start, end } = pinnedRangeRef.current;
         const targetY = start + (end - start) * stageChapter.stageProgress;
         scrollToY(targetY);
@@ -40,7 +40,7 @@ export default function HomePage() {
       }
       scrollToSection(id);
     },
-    [scrollToSection, scrollToY, usePinned],
+    [scrollToSection, scrollToY, useStickyStage],
   );
 
   useEffect(() => {
@@ -68,8 +68,8 @@ export default function HomePage() {
       });
     });
 
-    // When scrolling on mobile (non-sticky), spy all 4 product chapters directly
-    const mobileTriggers = usePinned
+    // When reduced-motion renders sequential sections, spy all 4 product chapters directly
+    const reducedMotionTriggers = useStickyStage
       ? []
       : showcaseNavItems.map((item) => {
           const el = document.getElementById(item.id);
@@ -89,9 +89,9 @@ export default function HomePage() {
     return () => {
       progressTrigger.kill();
       sectionTriggers.forEach((t) => t?.kill());
-      mobileTriggers.forEach((t) => t?.kill());
+      reducedMotionTriggers.forEach((t) => t?.kill());
     };
-  }, [usePinned]);
+  }, [useStickyStage]);
 
   return (
     <div className="relative bg-[#121110]">

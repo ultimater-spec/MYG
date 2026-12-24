@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef } from 'react';
 import Lenis from 'lenis';
-import { gsap, ScrollTrigger, prefersReducedMotion, registerGsapPlugins } from '@/animations/gsap';
+import {
+  gsap,
+  ScrollTrigger,
+  prefersReducedMotion,
+  refreshScrollTriggers,
+  registerGsapPlugins,
+} from '@/animations/gsap';
 
 export function useLenisScroll(enabled = true) {
   const lenisRef = useRef<Lenis | null>(null);
@@ -19,8 +25,9 @@ export function useLenisScroll(enabled = true) {
       orientation: 'vertical',
       gestureOrientation: 'vertical',
       smoothWheel: true,
+      // Keep native momentum scrolling on iOS Safari & Android Chrome (zero touch-scroll conflicts)
+      syncTouch: false,
       wheelMultiplier: 0.95,
-      touchMultiplier: 1.4,
     });
 
     lenisRef.current = lenis;
@@ -35,7 +42,20 @@ export function useLenisScroll(enabled = true) {
     gsap.ticker.add(onTick);
     gsap.ticker.lagSmoothing(0);
 
+    // Recalculate Lenis & ScrollTrigger bounds after orientation changes (iOS/Android)
+    let orientTimer: number | undefined;
+    const handleOrientation = () => {
+      if (orientTimer) window.clearTimeout(orientTimer);
+      orientTimer = window.setTimeout(() => {
+        lenis.resize();
+        refreshScrollTriggers();
+      }, 220);
+    };
+    window.addEventListener('orientationchange', handleOrientation, { passive: true });
+
     return () => {
+      if (orientTimer) window.clearTimeout(orientTimer);
+      window.removeEventListener('orientationchange', handleOrientation);
       gsap.ticker.remove(onTick);
       gsap.ticker.lagSmoothing(500, 33);
       lenis.off('scroll', ScrollTrigger.update);

@@ -1,7 +1,7 @@
 import { memo, Suspense, useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { Canvas, useFrame, type RootState } from '@react-three/fiber';
 import { ContactShadows, Environment, Lightformer } from '@react-three/drei';
-import { MathUtils, type Group } from 'three';
+import { MathUtils, PerspectiveCamera, type Group } from 'three';
 import { SceneErrorBoundary } from '@/components/three/SceneErrorBoundary';
 import { FlagshipMonolith } from '@/components/three/FlagshipMonolith';
 import { ChronoWatch3D } from '@/components/three/ChronoWatch3D';
@@ -36,19 +36,41 @@ function StageDirector({ progressRef, pointerRef }: StageDirectorProps) {
     const py = pointerRef.current.y;
     const damp = 1 - Math.exp(-5.5 * dt);
 
+    // Responsive camera framing derived from actual canvas aspect ratio
+    // so every 3D product stays fully visible and centered across phones, tablets, and desktops.
+    const { width, height } = state.size;
+    const aspect = height > 0 ? width / height : 1;
+    const isNarrow = width < 480 || aspect < 0.92;
+    const isPortraitTablet = !isNarrow && aspect < 1.15;
+
+    const baseFov = isNarrow ? 39 : isPortraitTablet ? 37 : 35;
+    const baseZ = isNarrow
+      ? MathUtils.clamp(6.9 + (1 - Math.min(aspect, 1)) * 2.1, 6.9, 7.8)
+      : isPortraitTablet
+        ? 6.65
+        : 6.35;
+    const productFitScale = isNarrow ? 0.9 : isPortraitTablet ? 0.94 : 1;
+
+    if (state.camera instanceof PerspectiveCamera && Math.abs(state.camera.fov - baseFov) > 0.1) {
+      state.camera.fov = MathUtils.lerp(state.camera.fov, baseFov, damp);
+      state.camera.updateProjectionMatrix();
+    }
+
     // Subtle camera dolly breathing across chapter transitions
     const chapterWave = Math.sin(p * Math.PI * 3);
-    const targetZ = 6.35 + chapterWave * 0.35;
+    const targetZ = baseZ + chapterWave * (isNarrow ? 0.25 : 0.35);
+    const parallaxX = isNarrow ? 0.22 : 0.32;
+    const parallaxY = isNarrow ? 0.12 : 0.16;
     state.camera.position.z = MathUtils.lerp(state.camera.position.z, targetZ, damp);
-    state.camera.position.x = MathUtils.lerp(state.camera.position.x, px * 0.32, damp);
-    state.camera.position.y = MathUtils.lerp(state.camera.position.y, 0.14 - py * 0.16, damp);
+    state.camera.position.x = MathUtils.lerp(state.camera.position.x, px * parallaxX, damp);
+    state.camera.position.y = MathUtils.lerp(state.camera.position.y, 0.12 - py * parallaxY, damp);
     state.camera.lookAt(0, 0, 0);
 
     // 1. MOBILES: 0.00 -> 0.24
     const wPhone = chapterWeight(p, -0.1, 0.22, 0.085);
     if (phoneWrapRef.current) {
       phoneWrapRef.current.visible = wPhone > 0.015;
-      phoneWrapRef.current.scale.setScalar(MathUtils.lerp(0.62, 0.96, wPhone));
+      phoneWrapRef.current.scale.setScalar(MathUtils.lerp(0.62, 0.96, wPhone) * productFitScale);
       phoneWrapRef.current.position.y = MathUtils.lerp(-1.1, 0, wPhone) + (p > 0.18 ? (p - 0.18) * 6.5 : 0);
       phoneWrapRef.current.rotation.y = p * Math.PI * 3.0;
     }
@@ -57,30 +79,30 @@ function StageDirector({ progressRef, pointerRef }: StageDirectorProps) {
     const wWatch = chapterWeight(p, 0.24, 0.48, 0.085);
     if (watchWrapRef.current) {
       watchWrapRef.current.visible = wWatch > 0.015;
-      watchWrapRef.current.scale.setScalar(MathUtils.lerp(0.56, 0.78, wWatch));
+      watchWrapRef.current.scale.setScalar(MathUtils.lerp(0.56, 0.78, wWatch) * productFitScale);
       const localW = MathUtils.clamp((p - 0.2) / 0.32, 0, 1);
       watchWrapRef.current.position.y = (0.5 - localW) * -0.9;
-      watchWrapRef.current.rotation.y = (localW - 0.5) * 0.95 + px * 0.2;
+      watchWrapRef.current.rotation.y = (localW - 0.5) * 0.95 + px * 0.25;
     }
 
     // 3. PERFUMES: 0.50 -> 0.74
     const wPerfume = chapterWeight(p, 0.51, 0.74, 0.085);
     if (perfumeWrapRef.current) {
       perfumeWrapRef.current.visible = wPerfume > 0.015;
-      perfumeWrapRef.current.scale.setScalar(MathUtils.lerp(0.56, 0.84, wPerfume));
+      perfumeWrapRef.current.scale.setScalar(MathUtils.lerp(0.56, 0.84, wPerfume) * productFitScale);
       const localP = MathUtils.clamp((p - 0.46) / 0.32, 0, 1);
       perfumeWrapRef.current.position.y = (0.5 - localP) * -0.8;
-      perfumeWrapRef.current.rotation.y = -0.18 + (localP - 0.5) * 0.9 + px * 0.2;
+      perfumeWrapRef.current.rotation.y = -0.18 + (localP - 0.5) * 0.9 + px * 0.25;
     }
 
     // 4. ACCESSORIES: 0.76 -> 1.00
     const wAcc = chapterWeight(p, 0.76, 1.15, 0.085);
     if (accWrapRef.current) {
       accWrapRef.current.visible = wAcc > 0.015;
-      accWrapRef.current.scale.setScalar(MathUtils.lerp(0.62, 0.98, wAcc));
+      accWrapRef.current.scale.setScalar(MathUtils.lerp(0.62, 0.98, wAcc) * (isNarrow ? 0.86 : productFitScale));
       const localA = MathUtils.clamp((p - 0.72) / 0.28, 0, 1);
       accWrapRef.current.position.y = (1 - localA) * -1.0;
-      accWrapRef.current.rotation.y = -0.4 + localA * 0.55 + px * 0.25;
+      accWrapRef.current.rotation.y = -0.4 + localA * 0.55 + px * 0.28;
     }
   });
 
@@ -167,6 +189,7 @@ interface ShowcaseStageSceneProps {
   pointerRef: MutableRefObject<{ x: number; y: number }>;
   fallbackImage: string;
   isLightBg: boolean;
+  isMobile?: boolean;
 }
 
 const ShowcaseStageScene = memo(function ShowcaseStageScene({
@@ -174,6 +197,7 @@ const ShowcaseStageScene = memo(function ShowcaseStageScene({
   pointerRef,
   fallbackImage,
   isLightBg,
+  isMobile = false,
 }: ShowcaseStageSceneProps) {
   const [webglReady] = useState<boolean>(() => isWebGLAvailable());
   const [contextLost, setContextLost] = useState(false);
@@ -216,11 +240,11 @@ const ShowcaseStageScene = memo(function ShowcaseStageScene({
 
   return (
     <SceneErrorBoundary fallback={fallback}>
-      <div className="relative h-full w-full">
+      <div className="relative h-full w-full" style={{ touchAction: 'pan-y' }}>
         <Canvas
           shadows
           dpr={[1, 1.5]}
-          camera={{ position: [0, 0.14, 6.35], fov: 35, near: 0.1, far: 40 }}
+          camera={{ position: [0, 0.12, isMobile ? 7.2 : 6.35], fov: isMobile ? 39 : 35, near: 0.1, far: 40 }}
           gl={{
             antialias: true,
             alpha: true,
@@ -245,7 +269,7 @@ const ShowcaseStageScene = memo(function ShowcaseStageScene({
 
           <Suspense fallback={null}>
             <StageDirector progressRef={progressRef} pointerRef={pointerRef} />
-            <PerfumeParticles count={56} spread={5.8} color="#C9A96E" />
+            <PerfumeParticles count={isMobile ? 36 : 56} spread={isMobile ? 4.8 : 5.8} color="#C9A96E" />
             <ContactShadows
               frames={1}
               resolution={256}
